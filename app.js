@@ -33,7 +33,6 @@
     config: { resultado: [], apostasEncerradas: false, atualizadoEm: '' },
     groupAuth: null, // { login, password } validado no servidor e salvo localmente no navegador do usuário
     activeUserName: '',
-    simulatedResult: null,
     activeTab: 'bet',
     activeSlot: 0,
     draftGames: createEmptyGames(),
@@ -109,13 +108,10 @@
   }
 
   function getActiveResult() {
-    if (Array.isArray(state.simulatedResult) && state.simulatedResult.length === CFG.NUMBERS_PER_GAME) {
-      return { numbers: state.simulatedResult, isSimulation: true };
-    }
     if (Array.isArray(state.config.resultado) && state.config.resultado.length === CFG.NUMBERS_PER_GAME) {
-      return { numbers: state.config.resultado, isSimulation: false };
+      return { numbers: state.config.resultado };
     }
-    return { numbers: [], isSimulation: false };
+    return { numbers: [] };
   }
 
   function getActiveParticipant() {
@@ -671,24 +667,18 @@
     $('statExtraBox').textContent = formatMoney(extraMoney);
     $('statExtraSub').textContent = extraGames > 0 ? `+${extraGames} jogo${extraGames === 1 ? '' : 's'} extra` : 'sobra R$ 2/cota';
 
-    const { numbers, isSimulation } = getActiveResult();
+    const { numbers } = getActiveResult();
     const hasResult = numbers.length === CFG.NUMBERS_PER_GAME;
 
     $('resultHero').classList.toggle('has-result', hasResult);
     $('filterHits').classList.toggle('hidden', !hasResult);
 
-    if (isSimulation) {
-      $('resultPill').textContent = 'Simulação local';
-      $('resultHeadline').textContent = 'Resultado simulado';
-      $('btnSimulateToggle').textContent = 'Sair da simulação';
-    } else if (hasResult) {
+    if (hasResult) {
       $('resultPill').textContent = 'Resultado oficial';
       $('resultHeadline').textContent = 'Números sorteados';
-      $('btnSimulateToggle').textContent = 'Simular outro';
     } else {
       $('resultPill').textContent = 'Aguardando sorteio';
       $('resultHeadline').textContent = CFG.TITLE;
-      $('btnSimulateToggle').textContent = 'Simular sorteio';
     }
 
     if (hasResult) {
@@ -729,14 +719,14 @@
   }
 
   function renderRankingTable() {
-    const { numbers, isSimulation } = getActiveResult();
+    const { numbers } = getActiveResult();
     const card = $('rankingCard');
     const tbody = $('rankingTbody');
 
     if (numbers.length !== CFG.NUMBERS_PER_GAME) { card.classList.add('hidden'); return; }
 
     card.classList.remove('hidden');
-    $('rankingModeTag').textContent = isSimulation ? 'Simulação' : 'Oficial';
+    $('rankingModeTag').textContent = 'Oficial';
 
     const drawnSet = new Set(numbers);
     const rows = state.participants
@@ -1294,18 +1284,6 @@
       if (!supportsTopLayerExit()) { e.preventDefault(); closeTopLayer(dialog, 'cancel'); }
     });
 
-    $('btnSimulateToggle').addEventListener('click', () => {
-      if (state.simulatedResult) {
-        state.simulatedResult = null;
-        toast('Simulação encerrada.');
-      } else {
-        state.simulatedResult = generateRandomGame();
-        toast('Simulação ativada!', 'gold');
-        if (state.activeTab !== 'admin') switchTab('board');
-      }
-      renderAll();
-    });
-
     $('filterSearch').addEventListener('input', renderBetsGrid);
     $('filterPix').addEventListener('change', renderBetsGrid);
     $('filterHits').addEventListener('change', renderBetsGrid);
@@ -1530,7 +1508,6 @@
       try {
         const res = await apiPost({ action: 'setResult', adminPassword: state.adminPassword, resultado: state.adminDraftResult });
         if (!res.ok) throw new Error(res.error);
-        state.simulatedResult = null;
         applyServerState(res);
         toast('Resultado publicado no topo!', 'gold');
       } catch (err) { toast(err.message, 'error'); }
@@ -1548,7 +1525,6 @@
         const res = await apiPost({ action: 'setResult', adminPassword: state.adminPassword, resultado: [] });
         if (!res.ok) throw new Error(res.error);
         state.adminDraftResult = [];
-        state.simulatedResult = null;
         applyServerState(res);
         toast('Resultado removido.');
       } catch (err) { toast(err.message, 'error'); }
@@ -1633,7 +1609,6 @@
 
     $('btnResetDemo').addEventListener('click', () => {
       saveDemoState(createInitialDemoState());
-      state.simulatedResult = null;
       refreshState(true);
       toast('Exemplos restaurados.');
     });
@@ -1647,7 +1622,6 @@
       });
       if (!ok) return;
       saveDemoState({ participants: [], config: { resultado: [], apostasEncerradas: false, atualizadoEm: '' } });
-      state.simulatedResult = null;
       refreshState(true);
       toast('Dados zerados.');
     });
