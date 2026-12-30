@@ -5,7 +5,7 @@
     TITLE: 'Bolão Mega da Virada 2026',
     SUBTITLE: 'Escolha seus 8 jogos, acompanhe o PIX da galera e confira o resultado ao vivo no topo.',
     APPS_SCRIPT_URL: '',
-    QUOTA_VALUE: 50,
+    QUOTA_VALUE: 48,
     GAME_PRICE: 6,
     GAMES_PER_PERSON: 8,
     NUMBERS_PER_GAME: 6,
@@ -610,7 +610,7 @@
     const textEl = $('gateSocialText');
     if (regular.length === 0) {
       stackEl.replaceChildren();
-      textEl.textContent = 'Seja o primeiro amigo a garantir a cota!';
+      textEl.textContent = 'Seja o primeiro amigo a entrar no bolão!';
     } else {
       stackEl.innerHTML = regular.slice(0, 4).map(p => `<span>${escapeHtml(getInitials(p.nome))}</span>`).join('');
       const paid = regular.filter(p => p.fezPix).length;
@@ -654,18 +654,13 @@
     const pixPaid = regular.filter(p => p.fezPix).length;
     const totalGames = state.participants.reduce((acc, p) => acc + (p.jogos ? p.jogos.length : 0), 0);
     const totalMoney = regular.length * CFG.QUOTA_VALUE;
-    const leftover = Math.max(0, CFG.QUOTA_VALUE - (CFG.GAMES_PER_PERSON * CFG.GAME_PRICE));
-    const extraMoney = regular.length * leftover;
-    const extraGames = Math.floor(extraMoney / CFG.GAME_PRICE);
 
     $('statParticipants').textContent = String(regular.length);
     $('statPixSub').textContent = `${pixPaid} PIX feito${pixPaid === 1 ? '' : 's'}`;
     $('statGames').textContent = String(totalGames);
     $('statGamesSub').textContent = `${CFG.GAMES_PER_PERSON} por pessoa`;
     $('statMoney').textContent = formatMoney(totalMoney);
-    $('statMoneySub').textContent = `R$ ${CFG.QUOTA_VALUE}/cota`;
-    $('statExtraBox').textContent = formatMoney(extraMoney);
-    $('statExtraSub').textContent = extraGames > 0 ? `+${extraGames} jogo${extraGames === 1 ? '' : 's'} extra` : 'sobra R$ 2/cota';
+    $('statMoneySub').textContent = `R$ ${CFG.QUOTA_VALUE} por pessoa`;
 
     const { numbers } = getActiveResult();
     const hasResult = numbers.length === CFG.NUMBERS_PER_GAME;
@@ -1057,14 +1052,6 @@
     const locked = Boolean(state.config.apostasEncerradas);
     $('lockStatusLabel').textContent = locked ? 'Apostas encerradas' : 'Apostas abertas';
     $('btnToggleLock').textContent = locked ? 'Reabrir apostas' : 'Encerrar apostas';
-
-    const regularCount = state.participants.filter(p => !p.isExtraPool).length;
-    const leftover = Math.max(0, CFG.QUOTA_VALUE - (CFG.GAMES_PER_PERSON * CFG.GAME_PRICE));
-    const extraMoney = regularCount * leftover;
-    const extraGames = Math.floor(extraMoney / CFG.GAME_PRICE);
-
-    $('adminExtraPoolInfo').textContent = `${regularCount} participantes × R$ ${leftover} = ${formatMoney(extraMoney)} (${extraGames} jogo${extraGames === 1 ? '' : 's'} extra).`;
-    $('btnGenerateExtraPool').disabled = extraGames <= 0;
 
     const tbody = $('adminParticipantsTbody');
     if (state.participants.length === 0) {
@@ -1536,40 +1523,6 @@
         if (!res.ok) throw new Error(res.error);
         applyServerState(res);
         toast(state.config.apostasEncerradas ? 'Apostas encerradas.' : 'Apostas reabertas.');
-      } catch (err) { toast(err.message, 'error'); }
-    });
-
-    $('btnGenerateExtraPool').addEventListener('click', async () => {
-      const regularCount = state.participants.filter(p => !p.isExtraPool).length;
-      const leftover = Math.max(0, CFG.QUOTA_VALUE - (CFG.GAMES_PER_PERSON * CFG.GAME_PRICE));
-      const extraGames = Math.floor((regularCount * leftover) / CFG.GAME_PRICE);
-      if (extraGames <= 0) return;
-
-      const ok = await confirmDialog({
-        title: 'Gerar jogos do Caixa Extra?',
-        message: `Serão criados ${extraGames} jogo(s) aleatório(s) para "Bolão (Caixa Extra)".`,
-        confirmLabel: 'Gerar jogos'
-      });
-      if (!ok) return;
-
-      const used = getUsedGameKeys(-1);
-      const games = Array.from({ length: extraGames }, () => {
-        const g = generateRandomGame([], used);
-        used.add(g.join('-'));
-        return g;
-      });
-      try {
-        const res = await apiPost({
-          action: 'upsertParticipant',
-          adminPassword: state.adminPassword,
-          nome: 'Bolão (Caixa Extra)',
-          fezPix: true,
-          isExtraPool: true,
-          jogos: games
-        });
-        if (!res.ok) throw new Error(res.error);
-        applyServerState(res);
-        toast(`${extraGames} jogo(s) do Caixa Extra salvos!`);
       } catch (err) { toast(err.message, 'error'); }
     });
 

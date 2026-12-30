@@ -9,8 +9,8 @@ window.BOLAO_CONFIG = {
   // URL do Web App do Google Apps Script (Google Sheets ao vivo)
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbz4FPYf-rFhKRPyZxWrRIHF8klJlO_i3Ji11-SVFutvqLPta7w3Om2cyGBxPX-VlOE/exec',
 
-  // Regras do bolão (Tabela Caixa atual: R$ 6,00 por jogo de 6 dezenas)
-  QUOTA_VALUE: 50,
+  // Regras do bolão (Tabela Caixa atual: R$ 6,00 por jogo de 6 dezenas -> 8 jogos = R$ 48,00)
+  QUOTA_VALUE: 48,
   GAME_PRICE: 6,
   GAMES_PER_PERSON: 8,
   NUMBERS_PER_GAME: 6,

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body>
   <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true"></canvas>
@@ -30,15 +30,15 @@
         <!-- Mini prévia estrutural de bilhete (tactile precision) -->
         <div class="brand-ticket-preview" aria-hidden="true">
           <div class="ticket-preview-top">
-            <span class="mono-tag">COTA ÚNICA</span>
-            <strong class="mono-val">R$ 50,00</strong>
+            <span class="mono-tag">VALOR POR PESSOA</span>
+            <strong class="mono-val">R$ 48,00</strong>
           </div>
           <div class="ticket-preview-balls">
             <span>04</span><span>17</span><span>28</span><span>39</span><span>45</span><span>58</span>
           </div>
           <div class="ticket-preview-foot">
-            <span>8 jogos × 6 dezenas (R$ 48)</span>
-            <span>+ R$ 2 caixa extra</span>
+            <span>8 jogos × 6 dezenas</span>
+            <span>R$ 6,00 cada jogo</span>
           </div>
         </div>
       </div>
@@ -114,20 +114,19 @@
         </div>
 
         <div class="split-brand-copy">
-          <h1>Garanta sua cota na virada</h1>
+          <h1>Garanta sua entrada na virada</h1>
           <p class="brand-lead">Confirme seu nome e se já fez o PIX. Na sequência, você libera a tela de números e vê as apostas do grupo.</p>
         </div>
 
-        <!-- Card estrutural da cota + progresso real do bolão -->
+        <!-- Card estrutural do valor + progresso real do bolão -->
         <div class="brand-ticket-preview">
           <div class="ticket-preview-top">
-            <span class="mono-tag">SUA COTA</span>
-            <strong class="mono-val">R$ 50,00</strong>
+            <span class="mono-tag">VALOR POR PESSOA</span>
+            <strong class="mono-val">R$ 48,00</strong>
           </div>
           <div class="ticket-breakdown">
-            <div><span class="mono-num">8</span><small>jogos de 6 dezenas</small></div>
-            <div><span class="mono-num">R$ 48</span><small>em apostas suas</small></div>
-            <div><span class="mono-num">+R$ 2</span><small>caixa extra do grupo</small></div>
+            <div><span class="mono-num">8 jogos</span><small>6 dezenas por jogo</small></div>
+            <div><span class="mono-num">R$ 6,00</span><small>valor de cada aposta</small></div>
           </div>
           <div class="ticket-social-row">
             <div id="gateAvatarStack" class="avatar-stack" aria-hidden="true"></div>
@@ -195,7 +194,7 @@
           <label class="pix-switch-card" for="gatePixCheck">
             <input id="gatePixCheck" type="checkbox" />
             <div class="pix-switch-copy">
-              <strong>Já fiz o PIX de R$ 50,00</strong>
+              <strong>Já fiz o PIX de R$ 48,00</strong>
               <span class="muted-sm">Ative se já transferiu — ou deixe desmarcado para marcar depois.</span>
             </div>
             <span class="switch-track" aria-hidden="true">
@@ -275,10 +274,6 @@
           <div class="h-metric">
             <span class="h-metric-val mono-num" id="statMoney">R$ 0</span>
             <span class="h-metric-lbl" id="statMoneySub">arrecadado</span>
-          </div>
-          <div class="h-metric">
-            <span class="h-metric-val mono-num" id="statExtraBox">R$ 0</span>
-            <span class="h-metric-lbl" id="statExtraSub">caixa extra</span>
           </div>
         </div>
       </section>
@@ -451,8 +446,8 @@
                 <label class="pix-switch-card" for="entryPixCheck">
                   <input id="entryPixCheck" type="checkbox" />
                   <div class="pix-switch-copy">
-                    <strong>Já fiz o PIX de R$ 50,00</strong>
-                    <span class="muted-sm">Ative assim que transferir sua cota.</span>
+                    <strong>Já fiz o PIX de R$ 48,00</strong>
+                    <span class="muted-sm">Ative assim que transferir o valor.</span>
                   </div>
                   <span class="switch-track" aria-hidden="true">
                     <span class="switch-thumb"></span>
@@ -528,17 +523,13 @@
                 </div>
               </div>
 
-              <div class="grid-2">
-                <div class="card">
-                  <h3>Controle de apostas</h3>
-                  <p class="muted-sm" id="lockStatusLabel">Apostas abertas</p>
-                  <button type="button" id="btnToggleLock" class="btn btn-outline mt-12">Encerrar apostas</button>
-                </div>
-
-                <div class="card">
-                  <h3>Caixa Extra (R$ 2/pessoa)</h3>
-                  <div id="adminExtraPoolInfo" class="muted-sm mt-8"></div>
-                  <button type="button" id="btnGenerateExtraPool" class="btn btn-outline mt-12">Gerar jogos do Caixa Extra</button>
+              <div class="card">
+                <div class="card-head">
+                  <div>
+                    <h3>Controle de apostas</h3>
+                    <p class="muted-sm" id="lockStatusLabel">Apostas abertas</p>
+                  </div>
+                  <button type="button" id="btnToggleLock" class="btn btn-outline">Encerrar apostas</button>
                 </div>
               </div>
 
@@ -594,7 +585,7 @@
   <div id="toastRegion" class="toast-region" role="region" aria-label="Notificações"></div>
   <div id="srLiveRegion" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="config.js?v=7"></script>
-  <script src="app.js?v=7"></script>
+  <script src="config.js?v=8"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

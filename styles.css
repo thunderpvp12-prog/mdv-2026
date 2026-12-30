@@ -531,8 +531,8 @@
 
   .ticket-breakdown {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.6rem;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.75rem;
     padding-block: 0.65rem;
     border-block: 1px dashed rgb(255 255 255 / 0.16);
 
@@ -970,7 +970,7 @@
 
   .hero-metrics {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.75rem;
     margin-block-start: 1.2rem;
     padding-block-start: 1rem;
