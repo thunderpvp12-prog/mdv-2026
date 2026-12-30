@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Bolão Mega da Virada 2026</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=4" />
+</head>
+<body>
+  <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- ==================== PASSO 1: LOGIN (SPLIT-SCREEN ASSIMÉTRICO VERDE ESMERALDA) ==================== -->
+  <section id="loginScreen" class="split-screen">
+    <aside class="split-brand" aria-hidden="false">
+      <div class="split-brand-inner">
+        <div class="brand-pill">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          <span>Mega da Virada • 2026</span>
+        </div>
+
+        <div class="split-brand-copy">
+          <h1 id="loginTitle">Bolão entre Amigos</h1>
+          <p id="loginSubtitle" class="brand-lead">Escolha seus 8 jogos, acompanhe o PIX da galera e confira o resultado ao vivo no topo.</p>
+        </div>
+
+        <!-- Mini prévia estrutural de bilhete (tactile precision) -->
+        <div class="brand-ticket-preview" aria-hidden="true">
+          <div class="ticket-preview-top">
+            <span class="mono-tag">COTA ÚNICA</span>
+            <strong class="mono-val">R$ 50,00</strong>
+          </div>
+          <div class="ticket-preview-balls">
+            <span>04</span><span>17</span><span>28</span><span>39</span><span>45</span><span>58</span>
+          </div>
+          <div class="ticket-preview-foot">
+            <span>8 jogos × 6 dezenas (R$ 48)</span>
+            <span>+ R$ 2 caixa extra</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="split-work">
+      <div class="work-panel">
+        <div class="work-head">
+          <span class="kicker">Acesso do grupo</span>
+          <h2>Entrar no bolão</h2>
+          <p class="muted-sm">Use o login e a senha compartilhados no grupo.</p>
+        </div>
+
+        <form id="loginForm" class="stack-md" autocomplete="on">
+          <div class="field">
+            <label for="loginUser">Login</label>
+            <input
+              id="loginUser"
+              name="username"
+              type="text"
+              placeholder="Digite o login do grupo"
+              required
+              autocomplete="username"
+              spellcheck="false"
+              autocorrect="off"
+              autocapitalize="none"
+              enterkeyhint="next"
+            />
+          </div>
+
+          <div class="field">
+            <label for="loginPass">Senha</label>
+            <div class="password-wrap">
+              <input
+                id="loginPass"
+                name="password"
+                type="password"
+                placeholder="Digite a senha padrão"
+                required
+                autocomplete="current-password"
+                enterkeyhint="done"
+              />
+              <button type="button" class="toggle-pass-btn" data-toggle-pass="loginPass" aria-label="Mostrar senha" aria-pressed="false">
+                Mostrar
+              </button>
+            </div>
+          </div>
+
+          <div id="loginError" class="alert alert-error hidden" role="alert"></div>
+
+          <button type="submit" class="btn btn-primary btn-xl btn-full">
+            Continuar para entrada <span aria-hidden="true">→</span>
+          </button>
+        </form>
+
+        <p id="loginDemoHint" class="demo-chip hidden">
+          Modo prévia local ativo.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== PASSO 2: ENTRADA DA APOSTA (PRIMEIRO, LIBERA AS OUTRAS TELAS) ==================== -->
+  <section id="entryGateScreen" class="split-screen hidden">
+    <aside class="split-brand">
+      <div class="split-brand-inner">
+        <div class="brand-top-row">
+          <div class="brand-pill">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <span>Passo 1 de 2</span>
+          </div>
+          <button id="btnGateLogout" type="button" class="btn-brand-ghost">Sair</button>
+        </div>
+
+        <div class="split-brand-copy">
+          <h1>Garanta sua cota na virada</h1>
+          <p class="brand-lead">Confirme seu nome e se já fez o PIX. Na sequência, você libera a tela de números e vê as apostas do grupo.</p>
+        </div>
+
+        <!-- Card estrutural da cota + progresso real do bolão -->
+        <div class="brand-ticket-preview">
+          <div class="ticket-preview-top">
+            <span class="mono-tag">SUA COTA</span>
+            <strong class="mono-val">R$ 50,00</strong>
+          </div>
+          <div class="ticket-breakdown">
+            <div><span class="mono-num">8</span><small>jogos de 6 dezenas</small></div>
+            <div><span class="mono-num">R$ 48</span><small>em apostas suas</small></div>
+            <div><span class="mono-num">+R$ 2</span><small>caixa extra do grupo</small></div>
+          </div>
+          <div class="ticket-social-row">
+            <div id="gateAvatarStack" class="avatar-stack" aria-hidden="true"></div>
+            <span id="gateSocialText" class="ticket-social-text">Carregando participantes...</span>
+          </div>
+        </div>
+
+        <!-- Passos visuais -->
+        <ol class="brand-steps" aria-label="Etapas do bolão">
+          <li class="is-active">
+            <span class="b-step-idx">01</span>
+            <div><strong>Entrada &amp; PIX</strong><small>Confirme seu nome e status do pagamento</small></div>
+          </li>
+          <li>
+            <span class="b-step-idx">02</span>
+            <div><strong>Escolher 8 jogos</strong><small>Manual número por número ou aleatório</small></div>
+          </li>
+          <li>
+            <span class="b-step-idx">03</span>
+            <div><strong>Apostas &amp; Ranking</strong><small>Veja os jogos de todos e confira o sorteio</small></div>
+          </li>
+        </ol>
+      </div>
+    </aside>
+
+    <div class="split-work">
+      <div class="work-panel work-panel-wide">
+        <div class="work-head">
+          <span class="kicker">Etapa obrigatória</span>
+          <h2>Sua entrada no bolão</h2>
+          <p class="muted-sm">Preencha abaixo para liberar as telas de números e apostas.</p>
+        </div>
+
+        <!-- Atalho de quem já entrou -->
+        <div id="gateQuickReturn" class="quick-return hidden">
+          <span class="quick-return-label">Já entrou antes? Toque no seu nome:</span>
+          <div id="gateParticipantChips" class="avatar-chips"></div>
+        </div>
+
+        <!-- Chave PIX opcional -->
+        <div id="gatePixKeyBox" class="pix-copy-card hidden">
+          <div class="pix-copy-info">
+            <span class="muted-xs">Chave PIX • <span id="gatePixReceiver">Organizador</span></span>
+            <code id="gatePixKeyText"></code>
+          </div>
+          <button type="button" id="btnGateCopyPix" class="btn btn-outline btn-sm">Copiar PIX</button>
+        </div>
+
+        <form id="gateEntryForm" class="stack-md">
+          <div class="field">
+            <label for="gateNameInput">Seu nome ou apelido</label>
+            <input
+              id="gateNameInput"
+              name="fullname"
+              type="text"
+              maxlength="60"
+              placeholder="Ex.: Lucas"
+              required
+              autocomplete="name"
+              enterkeyhint="done"
+              class="input-lg"
+            />
+          </div>
+
+          <label class="pix-switch-card" for="gatePixCheck">
+            <input id="gatePixCheck" type="checkbox" />
+            <div class="pix-switch-copy">
+              <strong>Já fiz o PIX de R$ 50,00</strong>
+              <span class="muted-sm">Ative se já transferiu — ou deixe desmarcado para marcar depois.</span>
+            </div>
+            <span class="switch-track" aria-hidden="true">
+              <span class="switch-thumb"></span>
+            </span>
+          </label>
+
+          <button type="submit" id="btnGateContinue" class="btn btn-primary btn-xl btn-full">
+            Confirmar entrada e liberar apostas <span aria-hidden="true">→</span>
+          </button>
+        </form>
+
+        <p id="gateDemoBanner" class="demo-chip hidden">
+          Prévia local ativa — cole a URL do Apps Script em <code>config.js</code> para sincronizar no Google Sheets.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== PASSO 3: APP LIBERADO (VERDE ESMERALDA PREMIUM) ==================== -->
+  <div id="appShell" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">🍀</span>
+          <strong id="appTitle">Mega da Virada 2026</strong>
+        </div>
+
+        <div class="topbar-right">
+          <button id="btnUserChip" type="button" class="user-chip" title="Ver ou atualizar seu PIX">
+            <span id="userChipAvatar" class="user-chip-avatar">?</span>
+            <span id="userChipName" class="user-chip-name">Você</span>
+            <span id="userChipPix" class="user-chip-pix">PIX</span>
+          </button>
+          <button id="btnRefresh" type="button" class="icon-btn" aria-label="Atualizar dados" title="Atualizar dados">↻</button>
+          <button id="btnLogout" type="button" class="btn btn-ghost btn-sm">Sair</button>
+        </div>
+      </div>
+    </header>
+
+    <div id="demoBanner" class="slim-banner hidden" role="status">
+      Prévia local • Conecte o Google Sheets em <code>config.js</code> para sincronizar com os amigos.
+    </div>
+    <div id="lockedBanner" class="slim-banner slim-banner-warn hidden" role="status">
+      Apostas encerradas pelo organizador.
+    </div>
+
+    <main class="container">
+      <!-- ==================== HEADER ESMERALDA DO RESULTADO NO TOPO ==================== -->
+      <section id="resultHero" class="emerald-hero" aria-label="Resultado oficial e resumo do bolão">
+        <div class="emerald-hero-grid">
+          <div class="emerald-hero-left">
+            <div class="hero-meta-row">
+              <span id="resultPill" class="hero-status-pill">Aguardando sorteio</span>
+              <span id="syncBadge" class="hero-sync"><span class="dot"></span><span id="syncBadgeText">Online</span></span>
+            </div>
+            <h2 id="resultHeadline">Mega da Virada 2026</h2>
+            <p id="drawnSummaryCallout" class="hero-summary">
+              Os 6 números sorteados aparecerão aqui em destaque conferindo todas as apostas.
+            </p>
+          </div>
+
+          <div class="emerald-hero-right">
+            <div id="drawnBallsRow" class="drawn-balls-row" aria-label="Dezenas sorteadas"></div>
+            <button id="btnSimulateToggle" type="button" class="btn-hero-ghost">
+              Simular sorteio
+            </button>
+          </div>
+        </div>
+
+        <div class="hero-metrics">
+          <div class="h-metric">
+            <span class="h-metric-val mono-num" id="statParticipants">0</span>
+            <span class="h-metric-lbl" id="statPixSub">participantes</span>
+          </div>
+          <div class="h-metric">
+            <span class="h-metric-val mono-num" id="statGames">0</span>
+            <span class="h-metric-lbl" id="statGamesSub">jogos</span>
+          </div>
+          <div class="h-metric">
+            <span class="h-metric-val mono-num" id="statMoney">R$ 0</span>
+            <span class="h-metric-lbl" id="statMoneySub">arrecadado</span>
+          </div>
+          <div class="h-metric">
+            <span class="h-metric-val mono-num" id="statExtraBox">R$ 0</span>
+            <span class="h-metric-lbl" id="statExtraSub">caixa extra</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== NAVEGAÇÃO PRINCIPAL (SEM BOTÃO ADMIN!) ==================== -->
+      <div class="tabs-shell">
+        <div id="mainTabsBar" class="tabs" role="tablist" focusgroup="tablist nomemory" aria-label="Seções do bolão">
+          <button type="button" role="tab" id="tabBtn-bet" class="tab-btn" data-tab="bet" aria-selected="true" focusgroupstart>
+            Meus Números <span id="tabBetBadge" class="tab-badge mono-num">0/8</span>
+          </button>
+          <button type="button" role="tab" id="tabBtn-board" class="tab-btn" data-tab="board" aria-selected="false">
+            Apostas &amp; Ranking
+          </button>
+          <button type="button" role="tab" id="tabBtn-entry" class="tab-btn" data-tab="entry" aria-selected="false">
+            Meu PIX
+          </button>
+        </div>
+
+        <!-- ==================== ABA 1: MEUS NÚMEROS (SPLIT 2 COLUNAS: VOLANTE | BILHETE) ==================== -->
+        <section id="tab-bet" class="tab-panel" role="tabpanel" aria-labelledby="tabBtn-bet">
+          <div class="tab-panel-body bet-workspace">
+            <!-- Coluna Esquerda: Volante -->
+            <div class="card card-elevated">
+              <div class="card-head">
+                <div>
+                  <h3>Volante • <span id="activeGameTitle">Jogo 1</span></h3>
+                  <p id="activeGameSub" class="muted-sm">Selecione 6 dezenas de 01 a 60</p>
+                </div>
+                <div id="activeGameSelectedBalls" class="balls-row"></div>
+              </div>
+
+              <div id="gameSlotsStrip" class="slots-bar" role="group" aria-label="Selecionar jogo"></div>
+
+              <div id="numberGrid" class="number-grid" role="group" aria-label="Números de 01 a 60"></div>
+
+              <div class="volante-foot">
+                <button type="button" id="btnRandomOne" class="btn btn-outline btn-sm">Aleatório neste</button>
+                <button type="button" id="btnCompleteOne" class="btn btn-ghost btn-sm">Completar faltantes</button>
+                <button type="button" id="btnClearOne" class="btn btn-ghost btn-sm">Limpar jogo</button>
+                <button type="button" id="btnNextSlot" class="btn btn-outline btn-sm ml-auto">Próximo →</button>
+              </div>
+            </div>
+
+            <!-- Coluna Direita: Bilhete ao vivo (estilo receipt/checkout) -->
+            <aside class="ticket-column">
+              <div class="ticket-slip">
+                <div class="ticket-slip-head">
+                  <div>
+                    <span class="kicker">Seu bilhete</span>
+                    <h3><span id="betGamesTargetLabel">8 jogos</span> • <span id="betProgressText" class="mono-num">0/8</span></h3>
+                  </div>
+                  <button type="button" id="btnClearAllGames" class="btn btn-ghost btn-sm text-danger">Limpar</button>
+                </div>
+
+                <div class="progress-track" aria-hidden="true">
+                  <div id="betProgressBar" class="progress-fill" style="inline-size: 0%"></div>
+                </div>
+
+                <div class="slip-quick-actions">
+                  <button type="button" id="btnRandomAll" class="btn btn-outline btn-sm flex-1">Sortear todos (8)</button>
+                  <button type="button" id="btnCompleteAllMissing" class="btn btn-ghost btn-sm">Completar</button>
+                </div>
+
+                <div id="myGamesList" class="slip-games"></div>
+
+                <div id="duplicateWarning" class="alert alert-warn hidden" role="status"></div>
+
+                <div class="ticket-slip-foot">
+                  <button type="button" id="btnSubmitGames" class="btn btn-primary btn-lg btn-full">
+                    Enviar meus jogos
+                  </button>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- ==================== ABA 2: APOSTAS & RANKING ==================== -->
+        <section id="tab-board" class="tab-panel" role="tabpanel" aria-labelledby="tabBtn-board" hidden="until-found">
+          <div class="tab-panel-body">
+            <!-- Ranking de Acertos -->
+            <div id="rankingCard" class="card card-accent hidden">
+              <div class="card-head">
+                <div>
+                  <span class="kicker kicker-gold">Conferência automática</span>
+                  <h3>Ranking de Acertos</h3>
+                </div>
+                <span id="rankingModeTag" class="pill pill-gold">Oficial</span>
+              </div>
+              <div class="table-wrap">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th scope="col">#</th>
+                      <th scope="col">Participante</th>
+                      <th scope="col">Melhor jogo</th>
+                      <th scope="col">Dezenas do melhor jogo</th>
+                      <th scope="col">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rankingTbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h3>Apostas do grupo</h3>
+                  <p class="muted-sm">Confira os jogos enviados por cada participante.</p>
+                </div>
+                <div class="row-gap">
+                  <button id="btnCopyAllGames" type="button" class="btn btn-outline btn-sm">Copiar jogos</button>
+                  <button id="btnExportCsv" type="button" class="btn btn-ghost btn-sm">CSV</button>
+                </div>
+              </div>
+
+              <div class="filters">
+                <input id="filterSearch" type="search" placeholder="Buscar nome ou número (ex.: 07)..." enterkeyhint="search" aria-label="Buscar por nome ou dezena" />
+                <select id="filterPix" aria-label="Filtrar por PIX">
+                  <option value="all">PIX: Todos</option>
+                  <option value="paid">PIX feito</option>
+                  <option value="pending">PIX pendente</option>
+                </select>
+                <select id="filterHits" aria-label="Filtrar por acertos" class="hidden">
+                  <option value="all">Acertos: Todos</option>
+                  <option value="4">4+ (Quadra+)</option>
+                  <option value="3">3+ acertos</option>
+                  <option value="2">2+ acertos</option>
+                  <option value="1">1+ acerto</option>
+                </select>
+              </div>
+
+              <div id="betsGrid" class="bets-grid"></div>
+
+              <details class="details-box">
+                <summary>Ver dezenas mais escolhidas pelo grupo <span id="hotNumbersCount" class="muted-sm"></span></summary>
+                <div id="hotNumbersGrid" class="hot-grid"></div>
+              </details>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== ABA 3: MEU PIX ==================== -->
+        <section id="tab-entry" class="tab-panel" role="tabpanel" aria-labelledby="tabBtn-entry" hidden="until-found">
+          <div class="tab-panel-body narrow">
+            <div class="card card-elevated">
+              <div class="card-head">
+                <div>
+                  <h3>Sua entrada &amp; PIX</h3>
+                  <p class="muted-sm">Atualize seu status do PIX ou troque de participante.</p>
+                </div>
+                <button id="btnSwitchParticipant" type="button" class="btn btn-outline btn-sm">Trocar pessoa</button>
+              </div>
+
+              <div id="pixKeyBox" class="pix-copy-card hidden">
+                <div class="pix-copy-info">
+                  <span class="muted-xs">Chave PIX • <span id="pixReceiverName">Organizador</span></span>
+                  <code id="pixKeyText"></code>
+                </div>
+                <button type="button" id="btnCopyPix" class="btn btn-outline btn-sm">Copiar PIX</button>
+              </div>
+
+              <form id="entryForm" class="stack-md">
+                <div class="field">
+                  <label for="entryName">Participante ativo</label>
+                  <input id="entryName" name="fullname" type="text" maxlength="60" required autocomplete="name" enterkeyhint="done" />
+                </div>
+
+                <label class="pix-switch-card" for="entryPixCheck">
+                  <input id="entryPixCheck" type="checkbox" />
+                  <div class="pix-switch-copy">
+                    <strong>Já fiz o PIX de R$ 50,00</strong>
+                    <span class="muted-sm">Ative assim que transferir sua cota.</span>
+                  </div>
+                  <span class="switch-track" aria-hidden="true">
+                    <span class="switch-thumb"></span>
+                  </span>
+                </label>
+
+                <button type="submit" id="btnSaveEntry" class="btn btn-primary btn-lg btn-full">Salvar alteração</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h3>Quem já fez o PIX</h3>
+                <span id="pixListCounter" class="pill pill-green">0/0 PIX</span>
+              </div>
+              <div id="pixParticipantsList" class="simple-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== ADMIN (ACESSÍVEL APENAS VIA URL: #admin ou ?admin) ==================== -->
+        <section id="tab-admin" class="tab-panel" aria-label="Área do organizador" hidden>
+          <div class="tab-panel-body">
+            <div class="admin-back-row">
+              <button id="btnExitAdmin" type="button" class="btn btn-outline btn-sm">← Voltar ao bolão</button>
+              <span class="muted-xs">Modo Organizador (acesso exclusivo via URL <code>#admin</code>)</span>
+            </div>
+
+            <div class="narrow">
+              <div id="adminLockCard" class="card card-elevated">
+                <span class="kicker">Acesso restrito</span>
+                <h3>Área do Organizador</h3>
+                <p class="muted-sm">Lance o resultado oficial no topo, trave apostas ou gerencie participantes.</p>
+                <form id="adminLoginForm" class="stack-sm mt-12">
+                  <div class="field">
+                    <label for="adminPasswordInput">Senha do organizador</label>
+                    <div class="password-wrap">
+                      <input
+                        id="adminPasswordInput"
+                        name="adminPassword"
+                        type="password"
+                        placeholder="Digite a senha de admin"
+                        required
+                        autocomplete="current-password"
+                        enterkeyhint="done"
+                      />
+                      <button type="button" class="toggle-pass-btn" data-toggle-pass="adminPasswordInput" aria-label="Mostrar senha" aria-pressed="false">
+                        Mostrar
+                      </button>
+                    </div>
+                  </div>
+                  <button type="submit" class="btn btn-primary btn-lg btn-full">Desbloquear painel</button>
+                </form>
+                <div id="adminLoginError" class="alert alert-error hidden mt-12" role="alert"></div>
+                <p id="adminDemoHint" class="demo-chip hidden">Modo prévia local ativo.</p>
+              </div>
+            </div>
+
+            <div id="adminPanel" class="narrow-lg hidden">
+              <div class="card card-accent">
+                <div class="card-head">
+                  <div>
+                    <span class="kicker kicker-gold">Sorteio oficial</span>
+                    <h3>Publicar Resultado da Mega da Virada</h3>
+                    <p class="muted-sm">Selecione as 6 dezenas sorteadas para exibir no topo e atualizar o ranking.</p>
+                  </div>
+                  <div id="adminResultPreview" class="balls-row"></div>
+                </div>
+                <div id="adminResultGrid" class="number-grid number-grid-sm" role="group" aria-label="Selecionar 6 dezenas sorteadas"></div>
+                <div class="row-gap mt-16">
+                  <button type="button" id="btnPublishResult" class="btn btn-primary">Publicar resultado no topo</button>
+                  <button type="button" id="btnClearResult" class="btn btn-ghost text-danger">Limpar resultado</button>
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="card">
+                  <h3>Controle de apostas</h3>
+                  <p class="muted-sm" id="lockStatusLabel">Apostas abertas</p>
+                  <button type="button" id="btnToggleLock" class="btn btn-outline mt-12">Encerrar apostas</button>
+                </div>
+
+                <div class="card">
+                  <h3>Caixa Extra (R$ 2/pessoa)</h3>
+                  <div id="adminExtraPoolInfo" class="muted-sm mt-8"></div>
+                  <button type="button" id="btnGenerateExtraPool" class="btn btn-outline mt-12">Gerar jogos do Caixa Extra</button>
+                </div>
+              </div>
+
+              <div class="card">
+                <h3>Gerenciar participantes</h3>
+                <div class="table-wrap mt-12">
+                  <table class="table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Nome</th>
+                        <th scope="col">Jogos</th>
+                        <th scope="col">PIX</th>
+                        <th scope="col">Conferido</th>
+                        <th scope="col">Ação</th>
+                      </tr>
+                    </thead>
+                    <tbody id="adminParticipantsTbody"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div id="adminDemoTools" class="card hidden">
+                <div class="card-head">
+                  <div>
+                    <h3>Modo Prévia Local</h3>
+                    <p class="muted-sm">Restaure ou limpe os dados de teste salvos no navegador.</p>
+                  </div>
+                  <div class="row-gap">
+                    <button type="button" id="btnResetDemo" class="btn btn-outline btn-sm">Restaurar exemplos</button>
+                    <button type="button" id="btnWipeDemo" class="btn btn-ghost btn-sm text-danger">Zerar tudo</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- ==================== MODAL DE CONFIRMAÇÃO NATIVO (<dialog>) ==================== -->
+  <dialog id="confirmDialog" class="modal-dialog" closedby="any" aria-labelledby="confirmDialogTitle">
+    <form method="dialog" class="modal-form">
+      <h1 id="confirmDialogTitle" class="modal-title">Confirmar ação</h1>
+      <p id="confirmDialogMessage" class="modal-message"></p>
+      <div class="modal-actions">
+        <button type="submit" value="cancel" class="btn btn-outline" autofocus>Cancelar</button>
+        <button id="confirmDialogAccept" type="submit" value="confirm" class="btn btn-primary">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toastRegion" class="toast-region" role="region" aria-label="Notificações"></div>
+  <div id="srLiveRegion" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="config.js?v=6"></script>
+  <script src="app.js?v=6"></script>
+</body>
+</html>
