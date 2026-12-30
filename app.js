@@ -1874,9 +1874,20 @@
     bindEvents();
 
     if (CFG.AUTO_REFRESH_SECONDS > 0 && !IS_DEMO) {
+      let lastRefreshAt = Date.now();
+      const intervalMs = CFG.AUTO_REFRESH_SECONDS * 1000;
       setInterval(() => {
-        if (isLoggedIn() && !state.isLoading) refreshState(true);
-      }, CFG.AUTO_REFRESH_SECONDS * 1000);
+        if (!document.hidden && isLoggedIn() && !state.isLoading) {
+          lastRefreshAt = Date.now();
+          refreshState(true);
+        }
+      }, intervalMs);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && isLoggedIn() && !state.isLoading && (Date.now() - lastRefreshAt >= intervalMs)) {
+          lastRefreshAt = Date.now();
+          refreshState(true);
+        }
+      });
     }
 
     if (isAdminUrlRequested()) {
