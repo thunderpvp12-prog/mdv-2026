@@ -319,7 +319,19 @@
       signal: getTimeoutSignal()
     });
     if (!res.ok) throw new Error('Erro ao salvar na planilha (' + res.status + ')');
-    return await res.json();
+    const data = await res.json();
+    if (!data.ok && !payload.adminPassword && typeof data.error === 'string' && data.error.toLowerCase().includes('login ou senha')) {
+      localStorage.removeItem(LS_AUTH_KEY);
+      localStorage.removeItem(LS_ACTIVE_USER);
+      state.groupAuth = null;
+      state.activeUserName = '';
+      showScreen('login');
+      const errEl = $('loginError');
+      errEl.textContent = 'A senha do bolão foi alterada ou expirou. Entre novamente.';
+      errEl.classList.remove('hidden');
+      throw new Error('Sessão expirada. Faça login com a nova senha.');
+    }
+    return data;
   }
 
   async function verifyGroupOnServer(login, password) {
