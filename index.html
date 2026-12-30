@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=10" />
 </head>
 <body>
   <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true"></canvas>
@@ -414,6 +414,50 @@
                 <div id="hotNumbersGrid" class="hot-grid"></div>
               </details>
             </div>
+
+            <!-- ==================== COMPROVANTES & DOCUMENTO OFICIAL ==================== -->
+            <div id="proofCard" class="card proof-card">
+              <div class="card-head">
+                <div>
+                  <span class="kicker">Transparência &amp; Auditoria</span>
+                  <h3>Comprovante oficial das apostas</h3>
+                  <p id="proofStatusDesc" class="muted-sm">Documento consolidado com todos os jogos registrados e acesso aos recibos oficiais da Caixa.</p>
+                </div>
+                <span id="proofStatusPill" class="pill pill-muted">Aguardando recibos</span>
+              </div>
+
+              <div class="proof-grid">
+                <div class="proof-box">
+                  <div class="proof-box-head">
+                    <strong>Recibos da Lotérica / Caixa</strong>
+                    <span id="proofLinkNote" class="muted-xs">O organizador anexará o PDF ou fotos dos volantes registrados.</span>
+                  </div>
+                  <div class="proof-box-actions">
+                    <a id="btnOpenProofLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm hidden">
+                      Abrir comprovante oficial ↗
+                    </a>
+                    <span id="proofPendingTag" class="muted-xs">Ainda não anexado</span>
+                  </div>
+                </div>
+
+                <div class="proof-box">
+                  <div class="proof-box-head">
+                    <strong>Dossiê do Bolão (PDF / Impressão)</strong>
+                    <span class="muted-xs">Relatório oficial com todos os jogos, PIX, resultado sorteado, ranking e código SHA-256.</span>
+                  </div>
+                  <div class="proof-box-actions">
+                    <button id="btnPrintOfficialDoc" type="button" class="btn btn-outline btn-sm">
+                      Gerar documento oficial (PDF)
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="proof-hash-row">
+                <span class="muted-xs">Código de integridade dos jogos (SHA-256):</span>
+                <code id="proofAuditHash" class="mono-num">calculando...</code>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -534,6 +578,29 @@
               </div>
 
               <div class="card">
+                <div class="card-head">
+                  <div>
+                    <h3>Anexar comprovante das apostas</h3>
+                    <p class="muted-sm">Cole o link do PDF ou pasta do Google Drive com as fotos dos recibos da Caixa.</p>
+                  </div>
+                </div>
+                <form id="adminProofForm" class="stack-sm">
+                  <div class="field">
+                    <label for="adminProofUrl">Link do comprovante (Google Drive, PDF, etc.)</label>
+                    <input id="adminProofUrl" type="url" placeholder="https://drive.google.com/..." />
+                  </div>
+                  <div class="field">
+                    <label for="adminProofNote">Observação (opcional)</label>
+                    <input id="adminProofNote" type="text" maxlength="140" placeholder="Ex.: 80 jogos registrados na Lotérica Centro em 31/12 às 14h" />
+                  </div>
+                  <div class="row-gap">
+                    <button type="submit" id="btnSaveProof" class="btn btn-primary btn-sm">Salvar comprovante</button>
+                    <button type="button" id="btnAdminOpenDoc" class="btn btn-outline btn-sm">Gerar PDF do bolão</button>
+                  </div>
+                </form>
+              </div>
+
+              <div class="card">
                 <h3>Gerenciar participantes</h3>
                 <div class="table-wrap mt-12">
                   <table class="table">
@@ -585,7 +652,7 @@
   <div id="toastRegion" class="toast-region" role="region" aria-label="Notificações"></div>
   <div id="srLiveRegion" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="config.js?v=9"></script>
-  <script src="app.js?v=9"></script>
+  <script src="config.js?v=10"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

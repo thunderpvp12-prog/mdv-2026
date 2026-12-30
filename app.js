@@ -11,6 +11,8 @@
     NUMBERS_PER_GAME: 6,
     PIX_KEY: '',
     PIX_RECEIVER: 'Organizador do Bolão',
+    PROOF_DOC_URL: '',
+    PROOF_DOC_NOTE: '',
     DRAW_DATETIME: '2026-12-31T20:00:00-03:00',
     AUTO_REFRESH_SECONDS: 45
   }, window.BOLAO_CONFIG || {});
@@ -30,7 +32,7 @@
 
   const state = {
     participants: [],
-    config: { resultado: [], apostasEncerradas: false, atualizadoEm: '' },
+    config: { resultado: [], apostasEncerradas: false, comprovanteUrl: '', comprovanteNota: '', atualizadoEm: '' },
     groupAuth: null, // { login, password } validado no servidor e salvo localmente no navegador do usuário
     activeUserName: '',
     activeTab: 'bet',
@@ -39,6 +41,7 @@
     adminUnlocked: false,
     adminPassword: '',
     adminDraftResult: [],
+    auditHash: '',
     isLoading: false,
     confettiPlayedFor: ''
   };
@@ -424,6 +427,11 @@
       if (!isAdmin) return { ok: false, error: 'Senha inválida.' };
       db.config.apostasEncerradas = Boolean(body.apostasEncerradas);
       db.config.atualizadoEm = now;
+    } else if (body.action === 'setProof') {
+      if (!isAdmin) return { ok: false, error: 'Senha inválida.' };
+      db.config.comprovanteUrl = String(body.comprovanteUrl || '').trim();
+      db.config.comprovanteNota = String(body.comprovanteNota || '').trim();
+      db.config.atualizadoEm = now;
     } else if (body.action === 'adminTogglePix') {
       if (!isAdmin) return { ok: false, error: 'Senha inválida.' };
       const match = db.participants.find(p => p.id === body.id);
@@ -464,7 +472,7 @@
 
   function applyServerState(res) {
     state.participants = Array.isArray(res.participants) ? res.participants : [];
-    state.config = Object.assign({ resultado: [], apostasEncerradas: false, atualizadoEm: '' }, res.config || {});
+    state.config = Object.assign({ resultado: [], apostasEncerradas: false, comprovanteUrl: '', comprovanteNota: '', atualizadoEm: '' }, res.config || {});
     if (state.adminUnlocked && state.adminDraftResult.length === 0 && state.config.resultado.length === CFG.NUMBERS_PER_GAME) {
       state.adminDraftResult = [...state.config.resultado];
     }
@@ -640,6 +648,7 @@
     renderRankingTable();
     renderHotNumbers();
     renderBetsGrid();
+    renderProofSection();
     renderPixParticipantsList();
     renderBetBuilder();
     if (state.adminUnlocked) renderAdminPanel();
@@ -877,6 +886,227 @@
     }).join('');
   }
 
+  /* ==================== COMPROVANTES, HASH SHA-256 E DOCUMENTO OFICIAL (PDF) ==================== */
+  function getProofInfo() {
+    const url = String(state.config.comprovanteUrl || CFG.PROOF_DOC_URL || '').trim();
+    const note = String(state.config.comprovanteNota || CFG.PROOF_DOC_NOTE || '').trim();
+    return { url, note };
+  }
+
+  function isSafeHttpUrl(url) {
+    if (!url) return false;
+    if (/^[a-zA-Z0-9._/-]+\.(pdf|png|jpg|jpeg|webp)$/i.test(url)) return true;
+    try {
+      const parsed = new URL(url, window.location.href);
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function computeAuditHash() {
+    const canonical = state.participants
+      .toSorted((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+      .map(p => `${p.nome}|${p.fezPix ? 1 : 0}|${(p.jogos || []).map(g => g.map(pad2).join('-')).join(',')}`)
+      .join('\n');
+
+    if (!canonical) return 'sem-jogos-registrados';
+    if (window.crypto?.subtle && typeof TextEncoder !== 'undefined') {
+      const bytes = new TextEncoder().encode(canonical);
+      const buf = await window.crypto.subtle.digest('SHA-256', bytes);
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 24).toUpperCase();
+    }
+    return 'SHA-' + canonical.length;
+  }
+
+  async function renderProofSection() {
+    const { url, note } = getProofInfo();
+    const validUrl = isSafeHttpUrl(url);
+    const { numbers } = getActiveResult();
+    const hasResult = numbers.length === CFG.NUMBERS_PER_GAME;
+
+    const card = $('proofCard');
+    card.classList.toggle('has-proof', validUrl || hasResult);
+
+    const pill = $('proofStatusPill');
+    const linkBtn = $('btnOpenProofLink');
+    const pendingTag = $('proofPendingTag');
+    const noteEl = $('proofLinkNote');
+
+    if (validUrl) {
+      pill.textContent = 'Comprovante anexado';
+      pill.className = 'pill pill-green';
+      linkBtn.href = url;
+      linkBtn.classList.remove('hidden');
+      pendingTag.classList.add('hidden');
+      noteEl.textContent = note || 'Recibos oficiais das apostas disponíveis para conferência do grupo.';
+    } else {
+      pill.textContent = hasResult ? 'Sorteio publicado' : 'Aguardando recibos';
+      pill.className = 'pill ' + (hasResult ? 'pill-gold' : 'pill-muted');
+      linkBtn.classList.add('hidden');
+      pendingTag.classList.remove('hidden');
+      noteEl.textContent = note || 'O organizador anexará aqui o PDF ou fotos dos volantes registrados na Caixa.';
+    }
+
+    const hash = await computeAuditHash();
+    state.auditHash = hash;
+    $('proofAuditHash').textContent = hash;
+  }
+
+  async function openOfficialDocument() {
+    const hash = state.auditHash || await computeAuditHash();
+    const { url, note } = getProofInfo();
+    const { numbers } = getActiveResult();
+    const hasResult = numbers.length === CFG.NUMBERS_PER_GAME;
+    const drawnSet = new Set(numbers);
+
+    const regular = state.participants
+      .filter(p => !p.isExtraPool)
+      .toSorted((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    const totalGames = state.participants.reduce((acc, p) => acc + (p.jogos ? p.jogos.length : 0), 0);
+    const paidCount = regular.filter(p => p.fezPix).length;
+    const totalMoney = regular.length * CFG.QUOTA_VALUE;
+    const emittedAt = new Date().toLocaleString('pt-BR');
+
+    let rankingHtml = '';
+    if (hasResult) {
+      const rankRows = state.participants
+        .filter(p => (p.jogos || []).length > 0)
+        .map(p => {
+          let bestHits = 0;
+          let bestGame = [];
+          let totalHits = 0;
+          for (const g of p.jogos) {
+            const h = countHits(g, drawnSet);
+            totalHits += h;
+            if (h > bestHits || bestGame.length === 0) { bestHits = h; bestGame = g; }
+          }
+          return { nome: p.nome, bestHits, bestGame, totalHits };
+        })
+        .toSorted((a, b) => b.bestHits - a.bestHits || b.totalHits - a.totalHits || a.nome.localeCompare(b.nome, 'pt-BR'));
+
+      rankingHtml = `
+        <section class="doc-section">
+          <h2>Resultado Oficial &amp; Ranking de Acertos</h2>
+          <div class="doc-balls">${numbers.map(n => `<span class="doc-ball doc-ball-gold">${pad2(n)}</span>`).join('')}</div>
+          <table>
+            <thead><tr><th>#</th><th>Participante</th><th>Melhor Jogo</th><th>Dezenas</th><th>Total Acertos</th></tr></thead>
+            <tbody>
+              ${rankRows.map((r, i) => `
+                <tr>
+                  <td>${i + 1}º</td>
+                  <td><strong>${escapeHtml(r.nome)}</strong></td>
+                  <td>${r.bestHits} acerto${r.bestHits === 1 ? '' : 's'}</td>
+                  <td>${r.bestGame.map(n => `<span class="n ${drawnSet.has(n) ? 'hit' : ''}">${pad2(n)}</span>`).join(' ')}</td>
+                  <td>${r.totalHits}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </section>
+      `;
+    }
+
+    const gamesRowsHtml = regular.map(p => {
+      const gamesList = (p.jogos || []).length === 0
+        ? '<em>Sem jogos enviados</em>'
+        : p.jogos.map((g, idx) => {
+            const hits = hasResult ? countHits(g, drawnSet) : -1;
+            const nums = g.map(n => `<span class="n ${hasResult && drawnSet.has(n) ? 'hit' : ''}">${pad2(n)}</span>`).join(' ');
+            return `<div class="g-line"><span class="g-idx">J${idx + 1}:</span> ${nums}${hasResult ? ` <small>(${hits} ac.)</small>` : ''}</div>`;
+          }).join('');
+      return `
+        <tr>
+          <td><strong>${escapeHtml(p.nome)}</strong></td>
+          <td>${p.fezPix ? 'PIX feito' : 'Pendente'}</td>
+          <td>${(p.jogos || []).length}</td>
+          <td>${gamesList}</td>
+        </tr>
+      `;
+    }).join('');
+
+    const docHtml = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Documento Oficial — ${escapeHtml(CFG.TITLE)}</title>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; color: #111; margin: 24px; line-height: 1.45; }
+    .no-print { display: flex; gap: 10px; margin-bottom: 18px; }
+    .no-print button { padding: 9px 16px; border-radius: 8px; border: 1px solid #058c57; background: #058c57; color: #fff; font-weight: 700; cursor: pointer; }
+    .doc-header { border-bottom: 2px solid #052e21; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px; }
+    .doc-header h1 { margin: 0; font-size: 20px; color: #052e21; }
+    .meta { font-size: 12px; color: #444; }
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
+    .kpi { border: 1px solid #d5ded9; border-radius: 8px; padding: 10px; }
+    .kpi strong { display: block; font-size: 17px; color: #052e21; }
+    .kpi span { font-size: 11px; color: #555; text-transform: uppercase; }
+    .doc-section { margin-bottom: 20px; }
+    h2 { font-size: 15px; color: #052e21; margin: 0 0 10px; border-left: 4px solid #058c57; padding-left: 8px; }
+    .doc-balls { display: flex; gap: 8px; margin-bottom: 12px; }
+    .doc-ball { display: inline-flex; width: 34px; height: 34px; border-radius: 50%; align-items: center; justify-content: center; font-weight: 800; font-family: monospace; font-size: 14px; }
+    .doc-ball-gold { background: #f5b400; color: #1f1400; border: 1px solid #c98a00; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { border: 1px solid #d8e0dc; padding: 6px 8px; text-align: left; vertical-align: top; }
+    th { background: #eff5f2; font-size: 11px; text-transform: uppercase; }
+    .g-line { margin-bottom: 3px; font-family: monospace; }
+    .g-idx { color: #555; font-weight: 700; }
+    .n { display: inline-block; padding: 1px 4px; border-radius: 4px; }
+    .n.hit { background: #fde68a; font-weight: 800; border: 1px solid #d98a00; }
+    .proof-foot { margin-top: 18px; padding: 10px 12px; background: #f5f8f6; border: 1px dashed #b5c4bc; border-radius: 8px; font-size: 12px; }
+    @media print { .no-print { display: none; } body { margin: 10mm; } }
+  </style>
+</head>
+<body>
+  <div class="no-print">
+    <button onclick="window.print()">Salvar como PDF / Imprimir</button>
+  </div>
+  <header class="doc-header">
+    <div>
+      <h1>COMPROVANTE OFICIAL — ${escapeHtml(CFG.TITLE.toUpperCase())}</h1>
+      <div class="meta">Documento de conferência e transparência das apostas registradas</div>
+    </div>
+    <div class="meta">
+      <div><strong>Emitido em:</strong> ${escapeHtml(emittedAt)}</div>
+      <div><strong>Hash SHA-256:</strong> <code>${escapeHtml(hash)}</code></div>
+    </div>
+  </header>
+
+  <section class="kpis">
+    <div class="kpi"><span>Participantes</span><strong>${regular.length}</strong></div>
+    <div class="kpi"><span>PIX Confirmados</span><strong>${paidCount} / ${regular.length}</strong></div>
+    <div class="kpi"><span>Total de Jogos</span><strong>${totalGames}</strong></div>
+    <div class="kpi"><span>Total Arrecadado</span><strong>${formatMoney(totalMoney)}</strong></div>
+  </section>
+
+  ${rankingHtml}
+
+  <section class="doc-section">
+    <h2>Relação Completa de Apostas Registradas</h2>
+    <table>
+      <thead><tr><th>Participante</th><th>PIX</th><th>Qtd</th><th>Jogos (6 dezenas)</th></tr></thead>
+      <tbody>${gamesRowsHtml || '<tr><td colspan="4">Nenhum participante registrado.</td></tr>'}</tbody>
+    </table>
+  </section>
+
+  <footer class="proof-foot">
+    <div><strong>Recibos oficiais da Caixa:</strong> ${isSafeHttpUrl(url) ? `<a href="${escapeHtml(url)}" target="_blank">${escapeHtml(url)}</a>` : 'Aguardando anexo do organizador.'}</div>
+    ${note ? `<div><strong>Observação:</strong> ${escapeHtml(note)}</div>` : ''}
+    <div><strong>Auditoria:</strong> O código SHA-256 (<code>${escapeHtml(hash)}</code>) identifica de forma única o conjunto exato de jogos listados acima.</div>
+  </footer>
+</body>
+</html>`;
+
+    const win = window.open('', '_blank');
+    if (!win) {
+      toast('Permita pop-ups no navegador para abrir o documento PDF.', 'error');
+      return;
+    }
+    win.document.open();
+    win.document.write(docHtml);
+    win.document.close();
+  }
+
   function renderPixParticipantsList() {
     const regular = state.participants
       .filter(p => !p.isExtraPool)
@@ -1064,6 +1294,10 @@
     const locked = Boolean(state.config.apostasEncerradas);
     $('lockStatusLabel').textContent = locked ? 'Apostas encerradas' : 'Apostas abertas';
     $('btnToggleLock').textContent = locked ? 'Reabrir apostas' : 'Encerrar apostas';
+
+    const { url, note } = getProofInfo();
+    if (!$('adminProofUrl').matches(':focus')) $('adminProofUrl').value = url;
+    if (!$('adminProofNote').matches(':focus')) $('adminProofNote').value = note;
 
     const tbody = $('adminParticipantsTbody');
     if (state.participants.length === 0) {
@@ -1292,6 +1526,33 @@
       catch (_) { toast('Erro ao copiar.', 'error'); }
     });
     $('btnExportCsv').addEventListener('click', exportGamesCsv);
+    $('btnPrintOfficialDoc').addEventListener('click', openOfficialDocument);
+    $('btnAdminOpenDoc').addEventListener('click', openOfficialDocument);
+
+    $('adminProofForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const comprovanteUrl = $('adminProofUrl').value.trim();
+      const comprovanteNota = $('adminProofNote').value.trim();
+      if (comprovanteUrl && !isSafeHttpUrl(comprovanteUrl)) {
+        return toast('Informe um link válido (https://...).', 'error');
+      }
+      try {
+        $('btnSaveProof').disabled = true;
+        const res = await apiPost({
+          action: 'setProof',
+          adminPassword: state.adminPassword,
+          comprovanteUrl,
+          comprovanteNota
+        });
+        if (!res.ok) throw new Error(res.error || 'Erro ao salvar comprovante.');
+        applyServerState(res);
+        toast(comprovanteUrl ? 'Comprovante publicado para todos!' : 'Link de comprovante removido.');
+      } catch (err) {
+        toast(err.message, 'error');
+      } finally {
+        $('btnSaveProof').disabled = false;
+      }
+    });
 
     $('entryForm').addEventListener('submit', async (e) => {
       e.preventDefault();

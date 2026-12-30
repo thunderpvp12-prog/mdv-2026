@@ -19,6 +19,10 @@ window.BOLAO_CONFIG = {
   PIX_KEY: '46739253862',
   PIX_RECEIVER: 'Organizador do Bolão',
 
+  // Comprovante oficial dos recibos da Caixa (link do Google Drive, PDF hospedado ou arquivo no repo ex.: 'comprovante.pdf')
+  PROOF_DOC_URL: '',
+  PROOF_DOC_NOTE: '',
+
   DRAW_DATETIME: '2026-12-31T20:00:00-03:00',
   AUTO_REFRESH_SECONDS: 45
 };
