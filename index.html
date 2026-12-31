@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=10" />
+  <link rel="stylesheet" href="styles.css?v=14" />
 </head>
 <body>
   <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true"></canvas>
@@ -241,6 +241,19 @@
     <div id="lockedBanner" class="slim-banner slim-banner-warn hidden" role="status">
       Apostas encerradas pelo organizador.
     </div>
+    <!-- Barra exclusiva para testes locais (nunca aparece no GitHub Pages) -->
+    <div id="localTestBar" class="local-test-bar hidden" role="region" aria-label="Teste local de resultado">
+      <div class="local-test-inner">
+        <span class="local-test-label">🧪 <strong>Teste Local</strong> (só na sua máquina):</span>
+        <div class="row-gap">
+          <button type="button" id="btnLocalTestRandom" class="btn btn-outline btn-sm">🎲 Aleatório</button>
+          <button type="button" id="btnLocalTestQuadra" class="btn btn-outline btn-sm">⭐ Quadra</button>
+          <button type="button" id="btnLocalTestQuina" class="btn btn-outline btn-sm">🔥 Quina</button>
+          <button type="button" id="btnLocalTestSena" class="btn btn-outline btn-sm">🤑 Sena</button>
+          <button type="button" id="btnLocalTestClear" class="btn btn-ghost btn-sm text-danger">✖ Limpar</button>
+        </div>
+      </div>
+    </div>
 
     <main class="container">
       <!-- ==================== HEADER ESMERALDA DO RESULTADO NO TOPO ==================== -->
@@ -357,28 +370,48 @@
         <!-- ==================== ABA 2: APOSTAS & RANKING ==================== -->
         <section id="tab-board" class="tab-panel" role="tabpanel" aria-labelledby="tabBtn-board" hidden="until-found">
           <div class="tab-panel-body">
-            <!-- Ranking de Acertos -->
-            <div id="rankingCard" class="card card-accent hidden">
-              <div class="card-head">
-                <div>
-                  <span class="kicker kicker-gold">Conferência automática</span>
-                  <h3>Ranking de Acertos</h3>
+            <!-- ==================== SEÇÃO DE RESULTADO: RANKING + RESENHA ==================== -->
+            <div id="rankingCard" class="resenha-section hidden">
+              <!-- Bloco 1: Leaderboard Estilo Fantasy (Pódio Olímpico + Lista Limpa) -->
+              <div class="card card-elevated leaderboard-card">
+                <div class="card-head">
+                  <div>
+                    <span class="kicker kicker-gold">Conferência automática</span>
+                    <h3>Ranking da Virada</h3>
+                  </div>
+                  <span id="rankingModeTag" class="pill pill-gold">Oficial</span>
                 </div>
-                <span id="rankingModeTag" class="pill pill-gold">Oficial</span>
+
+                <!-- Pódio Olímpico: 2º (esq) | 1º elevado (centro) | 3º (dir) -->
+                <div id="rankingPodium" class="olympic-podium"></div>
+
+                <!-- Lista limpa (sem tabela espremida) -->
+                <div id="rankingList" class="lb-list" role="list" aria-label="Classificação completa"></div>
               </div>
-              <div class="table-wrap">
-                <table class="table">
-                  <thead>
-                    <tr>
-                      <th scope="col">#</th>
-                      <th scope="col">Participante</th>
-                      <th scope="col">Melhor jogo</th>
-                      <th scope="col">Dezenas do melhor jogo</th>
-                      <th scope="col">Total</th>
-                    </tr>
-                  </thead>
-                  <tbody id="rankingTbody"></tbody>
-                </table>
+
+              <!-- Bloco 2: Grid Assimétrico (Cobertura 6/6 à esquerda | Prêmios da Resenha à direita) -->
+              <div class="resenha-split">
+                <div id="coverageBox" class="card coverage-card">
+                  <div class="card-head">
+                    <div>
+                      <span class="kicker">Se juntasse todos os jogos</span>
+                      <h3 id="coverageTitle">Cobertura do bolão</h3>
+                      <p id="coverageDesc" class="muted-sm"></p>
+                    </div>
+                    <span id="coverageBadge" class="pill pill-gold mono-num">0/6</span>
+                  </div>
+                  <div id="coverageBallsGrid" class="cov-list"></div>
+                </div>
+
+                <div class="card awards-card-wrap">
+                  <div class="card-head">
+                    <div>
+                      <span class="kicker">Destaques do grupo</span>
+                      <h3>Prêmios da Resenha</h3>
+                    </div>
+                  </div>
+                  <div id="resenhaAwards" class="awards-list"></div>
+                </div>
               </div>
             </div>
 
@@ -655,7 +688,7 @@
   <div id="toastRegion" class="toast-region" role="region" aria-label="Notificações"></div>
   <div id="srLiveRegion" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="config.js?v=12"></script>
-  <script src="app.js?v=12"></script>
+  <script src="config.js?v=23"></script>
+  <script src="app.js?v=23"></script>
 </body>
 </html>

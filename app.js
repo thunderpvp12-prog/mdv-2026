@@ -19,6 +19,11 @@
   }, window.BOLAO_CONFIG || {});
 
   const IS_DEMO = !String(CFG.APPS_SCRIPT_URL || '').trim();
+  const IS_LOCAL_PREVIEW = (
+    window.location.protocol === 'file:' ||
+    window.location.hostname === 'localhost' ||
+    window.location.hostname === '127.0.0.1'
+  );
   const LS_DEMO_KEY = 'mega_virada_demo_state_v1';
   const LS_AUTH_KEY = 'mega_virada_auth_v1';
   const LS_ACTIVE_USER = 'mega_virada_active_user_v2';
@@ -36,6 +41,7 @@
     config: { resultado: [], apostasEncerradas: false, comprovanteUrl: '', comprovanteNota: '', atualizadoEm: '' },
     groupAuth: null, // { login, password } validado no servidor e salvo localmente no navegador do usuário
     activeUserName: '',
+    localTestResult: null, // exclusivo para teste local (localhost / file://)
     activeTab: 'bet',
     activeSlot: 0,
     draftGames: createEmptyGames(),
@@ -112,10 +118,13 @@
   }
 
   function getActiveResult() {
-    if (Array.isArray(state.config.resultado) && state.config.resultado.length === CFG.NUMBERS_PER_GAME) {
-      return { numbers: state.config.resultado };
+    if (IS_LOCAL_PREVIEW && Array.isArray(state.localTestResult) && state.localTestResult.length === CFG.NUMBERS_PER_GAME) {
+      return { numbers: state.localTestResult, isLocalTest: true };
     }
-    return { numbers: [] };
+    if (Array.isArray(state.config.resultado) && state.config.resultado.length === CFG.NUMBERS_PER_GAME) {
+      return { numbers: state.config.resultado, isLocalTest: false };
+    }
+    return { numbers: [], isLocalTest: false };
   }
 
   function getActiveParticipant() {
@@ -128,6 +137,118 @@
     let hits = 0;
     for (const n of game) if (drawnSet.has(n)) hits++;
     return hits;
+  }
+
+  function countNearMisses(game, drawnSet) {
+    let near = 0;
+    for (const n of game) {
+      if (!drawnSet.has(n) && (drawnSet.has(n - 1) || drawnSet.has(n + 1))) near++;
+    }
+    return near;
+  }
+
+  function getMemeProfile(bestHits, totalHits, isLanterna, seedIdx = 0) {
+    if (bestHits >= 6) {
+      return { tag: '🤑 BILIONÁRIO NO SIGILO', quote: 'Já cancelou a assinatura da CLT. Se quiser falar com ele agora é só pelo advogado.' };
+    }
+    if (bestHits === 5) {
+      return { tag: '🔥 QUINA NA CONTA', quote: 'Cravou a Quina! Faltou 1 bolinha pro bilhão, mas já caiu um dinheiro grosso pra quitar o ano e sobrar.' };
+    }
+    if (bestHits === 4) {
+      return { tag: '🍕 QUADRA NA CONTA', quote: 'Acertou a Quadra! Na regra nova da Caixa dividido em 7 paga um X-Tudo com refri e olhe lá.' };
+    }
+    if (bestHits === 3) {
+      const quotes = [
+        'Bateu na trave da Quadra e ganhou exatamente R$ 0. Vai dormir remoendo essa 1 bola.',
+        'Faltou 1 bola pro dinheiro. Agora é aceitar a derrota calado e voltar pro trampo dia 2.',
+        'Acertou metade da Mega e levou o mesmo prêmio de quem não jogou nada.'
+      ];
+      return { tag: '😭 QUASE GANHOU (PERDEU)', quote: quotes[seedIdx % quotes.length] };
+    }
+    if (bestHits === 2) {
+      const quotes = [
+        'Já pode avisar os credores que deu ruim no investimento de hoje.',
+        'Acertou 2 números. Faltou pouco... só mais 4 mesmo.',
+        'Gastou R$ 48 pra acertar 2. Vai ter que bater ponto dia 2 sorrindo.',
+        'Não ganhou nada e vai ter que adiar os planos de 2027.'
+      ];
+      return {
+        tag: isLanterna ? '🤡 PATROCINOU A CAIXA' : '🤡 CLT ATIVADA',
+        quote: quotes[seedIdx % quotes.length]
+      };
+    }
+    if (bestHits === 1) {
+      const quotes = [
+        '1 acerto em 48 números. Era melhor ter jogado os R$ 48 no tigrinho.',
+        'Pagou R$ 48 de caridade pra Caixa e levou 1 bola de brinde por pena.',
+        'Acertou 1 de misericórdia. Já deixa a marmita pronta pro dia 2.'
+      ];
+      return { tag: '💀 DOAÇÃO PRA CAIXA', quote: quotes[seedIdx % quotes.length] };
+    }
+    if (totalHits === 0) {
+      return { tag: '🧊 ERROU SÓ 6', quote: 'Quase ganhou na Mega da Virada, errou só 6 números. Lenda negativa.' };
+    }
+    return { tag: '🫠 DEU RUIM', quote: 'Ano que vem tenta de novo.' };
+  }
+
+  function computeResenhaAnalytics(numbers) {
+    const drawnSet = new Set(numbers);
+    const activeParticipants = state.participants.filter(p => (p.jogos || []).length > 0);
+
+    // Cobertura combinada: quais dezenas sorteadas apareceram em pelo menos 1 jogo do bolão
+    const coverage = numbers.map(num => {
+      const owners = new Set();
+      let occurrences = 0;
+      for (const p of activeParticipants) {
+        for (const g of p.jogos) {
+          if (g.includes(num)) {
+            occurrences++;
+            owners.add(p.nome);
+          }
+        }
+      }
+      return { num, occurrences, owners: Array.from(owners) };
+    });
+    const coveredCount = coverage.filter(c => c.occurrences > 0).length;
+
+    // Ranking individual
+    const rows = activeParticipants
+      .map(p => {
+        let bestHits = -1;
+        let bestGame = [];
+        let totalHits = 0;
+        let totalNear = 0;
+        let bestCount = 0;
+
+        for (const g of p.jogos) {
+          const h = countHits(g, drawnSet);
+          totalHits += h;
+          totalNear += countNearMisses(g, drawnSet);
+          if (h > bestHits) { bestHits = h; bestGame = g; bestCount = 1; }
+          else if (h === bestHits) bestCount++;
+        }
+        return {
+          participant: p,
+          bestHits: Math.max(0, bestHits),
+          bestCount,
+          bestGame,
+          totalHits,
+          totalNear
+        };
+      })
+      .toSorted((a, b) =>
+        b.bestHits - a.bestHits ||
+        b.bestCount - a.bestCount ||
+        b.totalHits - a.totalHits ||
+        a.participant.nome.localeCompare(b.participant.nome, 'pt-BR')
+      );
+
+    // Prêmios da Resenha
+    const visionary = rows.toSorted((a, b) => b.totalHits - a.totalHits || b.bestHits - a.bestHits)[0] || null;
+    const coldFoot = rows.toSorted((a, b) => a.totalHits - b.totalHits || a.bestHits - b.bestHits)[0] || null;
+    const nearKing = rows.toSorted((a, b) => b.totalNear - a.totalNear || b.totalHits - a.totalHits)[0] || null;
+
+    return { coverage, coveredCount, rows, visionary, coldFoot, nearKing };
   }
 
   function getPrizeLabel(hits) {
@@ -684,13 +805,16 @@
     $('statMoney').textContent = formatMoney(totalMoney);
     $('statMoneySub').textContent = `R$ ${CFG.QUOTA_VALUE} por pessoa`;
 
-    const { numbers } = getActiveResult();
+    const { numbers, isLocalTest } = getActiveResult();
     const hasResult = numbers.length === CFG.NUMBERS_PER_GAME;
 
     $('resultHero').classList.toggle('has-result', hasResult);
     $('filterHits').classList.toggle('hidden', !hasResult);
 
-    if (hasResult) {
+    if (isLocalTest) {
+      $('resultPill').textContent = '🧪 Teste local (prévia)';
+      $('resultHeadline').textContent = 'Resultado de teste';
+    } else if (hasResult) {
       $('resultPill').textContent = 'Resultado oficial';
       $('resultHeadline').textContent = 'Números sorteados';
     } else {
@@ -736,60 +860,141 @@
   }
 
   function renderRankingTable() {
-    const { numbers } = getActiveResult();
+    const { numbers, isLocalTest } = getActiveResult();
     const card = $('rankingCard');
-    const tbody = $('rankingTbody');
+    const listEl = $('rankingList');
 
     if (numbers.length !== CFG.NUMBERS_PER_GAME) { card.classList.add('hidden'); return; }
 
     card.classList.remove('hidden');
-    $('rankingModeTag').textContent = 'Oficial';
+    $('rankingModeTag').textContent = isLocalTest ? '🧪 Teste local' : 'Oficial';
 
     const drawnSet = new Set(numbers);
-    const rows = state.participants
-      .filter(p => (p.jogos || []).length > 0)
-      .map(p => {
-        let bestHits = -1;
-        let bestGame = [];
-        let totalHits = 0;
-        let bestCount = 0;
+    const { coverage, coveredCount, rows, visionary, coldFoot, nearKing } = computeResenhaAnalytics(numbers);
+    const totalPoolGames = state.participants.reduce((acc, p) => acc + (p.jogos ? p.jogos.length : 0), 0);
 
-        for (const g of p.jogos) {
-          const h = countHits(g, drawnSet);
-          totalHits += h;
-          if (h > bestHits) { bestHits = h; bestGame = g; bestCount = 1; }
-          else if (h === bestHits) bestCount++;
-        }
-        return { participant: p, bestHits: Math.max(0, bestHits), bestCount, bestGame, totalHits };
-      })
-      .toSorted((a, b) =>
-        b.bestHits - a.bestHits ||
-        b.bestCount - a.bestCount ||
-        b.totalHits - a.totalHits ||
-        a.participant.nome.localeCompare(b.participant.nome, 'pt-BR')
-      );
-
+    // 1. Pódio Olímpico (2º esq | 1º centro | 3º dir via CSS order)
+    const medals = ['🥇', '🥈', '🥉'];
     if (rows.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" class="empty-msg">Nenhum jogo enviado ainda.</td></tr>';
-      return;
+      $('rankingPodium').replaceChildren();
+      listEl.innerHTML = '<p class="empty-msg">Nenhum jogo enviado ainda.</p>';
+    } else {
+      $('rankingPodium').innerHTML = rows.slice(0, 3).map((r, idx) => {
+        const meme = getMemeProfile(r.bestHits, r.totalHits, false, idx);
+        return `
+          <div class="pod-slot rank-${idx + 1}">
+            <div class="pod-avatar">
+              ${escapeHtml(getInitials(r.participant.nome))}
+              <span class="pod-rank-badge" aria-hidden="true">${medals[idx]}</span>
+            </div>
+            <div class="pod-name">${escapeHtml(r.participant.nome)}</div>
+            <div class="pod-score">${r.bestHits} ${r.bestHits === 1 ? 'acerto' : 'acertos'} • ${r.totalHits} total</div>
+            <span class="pod-meme">${meme.tag}</span>
+          </div>
+        `;
+      }).join('');
+
+      // 2. Lista limpa do ranking completo
+      const lastIdx = rows.length - 1;
+      listEl.innerHTML = rows.map((r, idx) => {
+        const isLanterna = rows.length > 2 && idx === lastIdx;
+        const prize = getPrizeLabel(r.bestHits);
+        const meme = getMemeProfile(r.bestHits, r.totalHits, isLanterna, idx);
+        const balls = r.bestGame.map(n =>
+          `<span class="ball ball-sm ${drawnSet.has(n) ? 'ball-hit' : 'ball-miss'}">${pad2(n)}</span>`
+        ).join('');
+        return `
+          <div class="lb-row ${idx === 0 && r.bestHits > 0 ? 'is-first' : ''}" role="listitem">
+            <span class="lb-pos">${medals[idx] || (idx + 1) + 'º'}</span>
+            <div class="lb-user">
+              <div class="lb-user-top">
+                <strong>${escapeHtml(r.participant.nome)}</strong>
+                ${isLanterna ? '<span class="lanterna-tag">🥄 Lanterna</span>' : ''}
+              </div>
+              <span class="lb-quote">${meme.quote}</span>
+            </div>
+            <div class="balls-row">${balls}</div>
+            <div class="lb-stats">
+              <span class="pill ${prize.cls}">${prize.text}</span>
+              <span class="lb-sub">${r.totalHits} total • ${r.totalNear}× ±1</span>
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
-    const medals = ['🥇', '🥈', '🥉'];
-    tbody.innerHTML = rows.map((r, idx) => {
-      const prize = getPrizeLabel(r.bestHits);
-      const balls = r.bestGame.map(n =>
-        `<span class="ball ball-sm ${drawnSet.has(n) ? 'ball-hit' : 'ball-miss'}">${pad2(n)}</span>`
-      ).join('');
+    // 3. Cobertura combinada do bolão ("Se juntasse os 56 jogos...")
+    const covBox = $('coverageBox');
+    covBox.classList.toggle('is-full', coveredCount === CFG.NUMBERS_PER_GAME);
+    $('coverageBadge').textContent = `${coveredCount}/6`;
+
+    if (coveredCount === 6) {
+      $('coverageTitle').textContent = '🚨 Tínhamos as 6 bolas no grupo!';
+      $('coverageDesc').textContent = `A gente literalmente acertou a Sena nos ${totalPoolGames} jogos, só que em bilhetes separados... quanto a Caixa paga???`;
+    } else if (coveredCount === 5) {
+      $('coverageTitle').textContent = '🔥 5 de 6 bolas tavam nos nossos jogos';
+      $('coverageDesc').textContent = `5 das 6 bolas estavam nos nossos ${totalPoolGames} jogos. Dá vontade de pedir recontagem na porta da Caixa.`;
+    } else if (coveredCount === 4) {
+      $('coverageTitle').textContent = '👀 4 de 6 bolas passaram por aqui';
+      $('coverageDesc').textContent = `O grupo achou 4 bolas espalhadas nos ${totalPoolGames} bilhetes. A verdadeira Mega foram os R$ 48 que perdemos no caminho.`;
+    } else {
+      $('coverageTitle').textContent = `💀 Só ${coveredCount} de 6 bolas nos nossos jogos`;
+      $('coverageDesc').textContent = `Nem juntando os ${totalPoolGames} jogos salvava. A Caixa sorteou de olho fechado.`;
+    }
+
+    $('coverageBallsGrid').innerHTML = coverage.map(c => {
+      const ok = c.occurrences > 0;
+      const whoText = ok ? c.owners.join(', ') : 'Ninguém jogou';
       return `
-        <tr class="${idx === 0 && r.bestHits > 0 ? 'top-row' : ''}">
-          <td><strong>${medals[idx] || (idx + 1) + 'º'}</strong></td>
-          <td><strong>${escapeHtml(r.participant.nome)}</strong></td>
-          <td><span class="pill ${prize.cls}">${prize.text}</span></td>
-          <td><div class="balls-row">${balls}</div></td>
-          <td class="mono-num"><strong>${r.totalHits}</strong></td>
-        </tr>
+        <div class="cov-row ${ok ? 'is-covered' : 'is-missed'}">
+          <span class="ball ball-sm ${ok ? 'ball-hit' : 'ball-miss'}">${pad2(c.num)}</span>
+          <div class="cov-info">
+            <strong>${ok ? `${c.occurrences}× nos jogos` : '0× no bolão'}</strong>
+            <small title="${escapeHtml(whoText)}">${escapeHtml(whoText)}</small>
+          </div>
+        </div>
       `;
     }).join('');
+
+    // 4. Prêmios da Resenha (lista limpa em 1 card)
+    const awards = [];
+    if (visionary) {
+      awards.push(`
+        <div class="award-row">
+          <span class="award-icon" aria-hidden="true">🎯</span>
+          <div class="award-body">
+            <span class="award-label">Mais bolas no geral</span>
+            <strong>${escapeHtml(visionary.participant.nome)} (${visionary.totalHits} acertos)</strong>
+            <small>Acertou ${visionary.totalHits} números da Mega, só que em jogos diferentes... já tá perguntando quanto ganha.</small>
+          </div>
+        </div>
+      `);
+    }
+    if (nearKing) {
+      awards.push(`
+        <div class="award-row is-near">
+          <span class="award-icon" aria-hidden="true">😬</span>
+          <div class="award-body">
+            <span class="award-label">Rei do Quase (±1)</span>
+            <strong>${escapeHtml(nearKing.participant.nome)} (${nearKing.totalNear}× no vizinho)</strong>
+            <small>Jogou o número vizinho ${nearKing.totalNear} vezes. Amanhã tá na porta da Caixa pedindo recontagem.</small>
+          </div>
+        </div>
+      `);
+    }
+    if (coldFoot && rows.length > 1) {
+      awards.push(`
+        <div class="award-row is-cold">
+          <span class="award-icon" aria-hidden="true">🥶</span>
+          <div class="award-body">
+            <span class="award-label">Pé Frio Oficial</span>
+            <strong>${escapeHtml(coldFoot.participant.nome)} (${coldFoot.totalHits} acertos em 48)</strong>
+            <small>${coldFoot.totalHits === 0 ? 'Quase ganhou, errou só todos os 48 números. Proibido de palpitar em 2027.' : 'Ano que vem a gente pergunta os números dele só pra jogar o contrário.'}</small>
+          </div>
+        </div>
+      `);
+    }
+    $('resenhaAwards').innerHTML = awards.join('');
   }
 
   function renderHotNumbers() {
@@ -1573,6 +1778,49 @@
     $('btnExportCsv').addEventListener('click', exportGamesCsv);
     $('btnPrintOfficialDoc').addEventListener('click', openOfficialDocument);
     $('btnAdminOpenDoc').addEventListener('click', openOfficialDocument);
+
+    // Botões de teste local (só visíveis em localhost / file://)
+    if (IS_LOCAL_PREVIEW) {
+      $('localTestBar').classList.remove('hidden');
+
+      const pickSampleRealGame = () => {
+        const allGames = state.participants.flatMap(p => p.jogos || []);
+        if (allGames.length === 0) return generateRandomGame();
+        return [...allGames[Math.floor(Math.random() * allGames.length)]];
+      };
+
+      const applyLocalTest = (nums, label) => {
+        state.localTestResult = nums.toSorted((a, b) => a - b);
+        state.confettiPlayedFor = '';
+        renderAll();
+        switchTab('board');
+        toast(`🧪 Teste local: ${label}`, 'gold');
+      };
+
+      $('btnLocalTestRandom').addEventListener('click', () => {
+        applyLocalTest(generateRandomGame(), '6 números aleatórios');
+      });
+
+      $('btnLocalTestQuadra').addEventListener('click', () => {
+        const base = pickSampleRealGame().slice(0, 4);
+        applyLocalTest(generateRandomGame(base), 'simulando Quadra');
+      });
+
+      $('btnLocalTestQuina').addEventListener('click', () => {
+        const base = pickSampleRealGame().slice(0, 5);
+        applyLocalTest(generateRandomGame(base), 'simulando Quina');
+      });
+
+      $('btnLocalTestSena').addEventListener('click', () => {
+        applyLocalTest(pickSampleRealGame(), 'simulando Sena (Modo Bilionário!)');
+      });
+
+      $('btnLocalTestClear').addEventListener('click', () => {
+        state.localTestResult = null;
+        renderAll();
+        toast('Teste local limpo.');
+      });
+    }
 
     $('adminProofForm').addEventListener('submit', async (e) => {
       e.preventDefault();
