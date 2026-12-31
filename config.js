@@ -14,6 +14,7 @@ window.BOLAO_CONFIG = {
   GAME_PRICE: 6,
   GAMES_PER_PERSON: 8,
   NUMBERS_PER_GAME: 6,
+  LOCK_SUBMITTED_BETS: true, // bloqueia edição após o participante enviar suas apostas
 
   // Chave PIX exibida com botão "Copiar PIX"
   PIX_KEY: '46739253862',

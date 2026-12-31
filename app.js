@@ -9,6 +9,7 @@
     GAME_PRICE: 6,
     GAMES_PER_PERSON: 8,
     NUMBERS_PER_GAME: 6,
+    LOCK_SUBMITTED_BETS: true,
     PIX_KEY: '',
     PIX_RECEIVER: 'Organizador do Bolão',
     PROOF_DOC_URL: '',
@@ -1135,13 +1136,29 @@
   }
 
   /* ==================== MEUS NÚMEROS (VOLANTE + BILHETE AO VIVO) ==================== */
+  function isActiveUserBetLocked() {
+    if (state.config.apostasEncerradas) return true;
+    if (!CFG.LOCK_SUBMITTED_BETS) return false;
+    const p = getActiveParticipant();
+    return Boolean(p && Array.isArray(p.jogos) && p.jogos.length > 0);
+  }
+
   function renderBetBuilder() {
+    const locked = isActiveUserBetLocked();
     const completeCount = state.draftGames.filter(g => g.length === CFG.NUMBERS_PER_GAME).length;
     const pct = Math.round((completeCount / CFG.GAMES_PER_PERSON) * 100);
     $('betProgressText').textContent = `${completeCount}/${CFG.GAMES_PER_PERSON}`;
     $('betProgressBar').style.inlineSize = `${pct}%`;
     $('tabBetBadge').textContent = completeCount === CFG.GAMES_PER_PERSON ? '✓' : `${completeCount}/${CFG.GAMES_PER_PERSON}`;
     $('betGamesTargetLabel').textContent = `${CFG.GAMES_PER_PERSON} jogos`;
+
+    const lockBanner = $('betLockedBanner');
+    if (lockBanner) {
+      lockBanner.classList.toggle('hidden', !locked);
+      lockBanner.textContent = state.config.apostasEncerradas
+        ? '🔒 Apostas encerradas pelo organizador — modo somente leitura.'
+        : '🔒 Suas apostas já foram enviadas e registradas — não é mais possível editar os números.';
+    }
 
     $('gameSlotsStrip').innerHTML = state.draftGames.map((g, i) => {
       const done = g.length === CFG.NUMBERS_PER_GAME;
@@ -1156,9 +1173,11 @@
     const activeNums = state.draftGames[state.activeSlot] || [];
     const activeSet = new Set(activeNums);
     $('activeGameTitle').textContent = `Jogo ${state.activeSlot + 1}`;
-    $('activeGameSub').textContent = activeNums.length === CFG.NUMBERS_PER_GAME
-      ? 'Jogo completo! Avance para o próximo ou toque em um número para trocar.'
-      : `Faltam ${CFG.NUMBERS_PER_GAME - activeNums.length} dezenas neste jogo.`;
+    $('activeGameSub').textContent = locked
+      ? 'Apostas bloqueadas para edição (somente visualização).'
+      : activeNums.length === CFG.NUMBERS_PER_GAME
+        ? 'Jogo completo! Avance para o próximo ou toque em um número para trocar.'
+        : `Faltam ${CFG.NUMBERS_PER_GAME - activeNums.length} dezenas neste jogo.`;
 
     const preview = [];
     for (let i = 0; i < CFG.NUMBERS_PER_GAME; i++) {
@@ -1180,6 +1199,21 @@
       const selected = activeSet.has(parseInt(btn.dataset.num, 10));
       btn.classList.toggle('selected', selected);
       btn.setAttribute('aria-pressed', String(selected));
+      btn.disabled = locked;
+    }
+
+    ['btnRandomOne', 'btnCompleteOne', 'btnClearOne', 'btnClearAllGames', 'btnRandomAll', 'btnCompleteAllMissing'].forEach(id => {
+      const el = $(id);
+      if (el) {
+        el.disabled = locked;
+        el.classList.toggle('hidden', locked);
+      }
+    });
+
+    const submitBtn = $('btnSubmitGames');
+    if (submitBtn) {
+      submitBtn.disabled = locked;
+      submitBtn.textContent = locked ? '🔒 Apostas já enviadas (edição bloqueada)' : 'Enviar meus jogos';
     }
 
     $('myGamesList').innerHTML = state.draftGames.map((g, idx) => {
@@ -1192,7 +1226,7 @@
             <span class="slip-idx">#${idx + 1}</span>
             <div class="balls-row">${balls}</div>
           </div>
-          <button type="button" class="btn btn-ghost btn-sm" data-reroll-slot="${idx}" title="Gerar aleatório neste jogo">↻</button>
+          ${locked ? '' : `<button type="button" class="btn btn-ghost btn-sm" data-reroll-slot="${idx}" title="Gerar aleatório neste jogo">↻</button>`}
         </div>
       `;
     }).join('');
@@ -1223,6 +1257,10 @@
   }
 
   function toggleNumberInActiveSlot(num) {
+    if (isActiveUserBetLocked()) {
+      toast('Suas apostas já foram enviadas e não podem mais ser editadas.', 'gold');
+      return;
+    }
     const game = state.draftGames[state.activeSlot];
     const idx = game.indexOf(num);
     if (idx >= 0) game.splice(idx, 1);
@@ -1460,6 +1498,13 @@
       const fezPix = $('gatePixCheck').checked;
       if (!nome) { toast('Digite seu nome ou apelido.', 'error'); $('gateNameInput').focus(); return; }
 
+      // Se já existe participante com apostas enviadas (ou apostas encerradas), entra direto sem sobrescrever
+      const existing = state.participants.find(p => normalizeName(p.nome) === normalizeName(nome));
+      if (existing && ((existing.jogos || []).length > 0 && fezPix === Boolean(existing.fezPix) || state.config.apostasEncerradas)) {
+        unlockAppForParticipant(existing.nome, 'board');
+        return;
+      }
+
       try {
         $('btnGateContinue').disabled = true;
         $('btnGateContinue').textContent = 'Confirmando entrada...';
@@ -1600,11 +1645,13 @@
     });
 
     $('btnRandomOne').addEventListener('click', () => {
+      if (isActiveUserBetLocked()) return;
       state.draftGames[state.activeSlot] = generateRandomGame([], getUsedGameKeys(state.activeSlot));
       renderBetBuilder();
     });
 
     $('btnCompleteOne').addEventListener('click', () => {
+      if (isActiveUserBetLocked()) return;
       const cur = state.draftGames[state.activeSlot];
       if (cur.length >= CFG.NUMBERS_PER_GAME) return toast('Jogo já completo.', 'gold');
       state.draftGames[state.activeSlot] = generateRandomGame(cur, getUsedGameKeys(state.activeSlot));
@@ -1612,6 +1659,7 @@
     });
 
     $('btnClearOne').addEventListener('click', () => {
+      if (isActiveUserBetLocked()) return;
       state.draftGames[state.activeSlot] = [];
       renderBetBuilder();
     });
@@ -1622,6 +1670,7 @@
     });
 
     $('btnRandomAll').addEventListener('click', async () => {
+      if (isActiveUserBetLocked()) return;
       const hasAny = state.draftGames.some(g => g.length > 0);
       if (hasAny) {
         const ok = await confirmDialog({
@@ -1642,6 +1691,7 @@
     });
 
     $('btnCompleteAllMissing').addEventListener('click', () => {
+      if (isActiveUserBetLocked()) return;
       const used = getUsedGameKeys(-1);
       state.draftGames = state.draftGames.map(g => {
         if (g.length === CFG.NUMBERS_PER_GAME) return g;
@@ -1654,6 +1704,7 @@
     });
 
     $('btnClearAllGames').addEventListener('click', async () => {
+      if (isActiveUserBetLocked()) return;
       const ok = await confirmDialog({
         title: 'Limpar todos os jogos?',
         message: 'Os números preenchidos nesta tela serão apagados.',
@@ -1670,6 +1721,7 @@
       const reroll = e.target.closest('[data-reroll-slot]');
       if (reroll) {
         e.stopPropagation();
+        if (isActiveUserBetLocked()) return;
         const idx = parseInt(reroll.dataset.rerollSlot, 10);
         state.draftGames[idx] = generateRandomGame([], getUsedGameKeys(idx));
         state.activeSlot = idx;
@@ -1684,6 +1736,9 @@
     });
 
     $('btnSubmitGames').addEventListener('click', async () => {
+      if (isActiveUserBetLocked()) {
+        return toast('Suas apostas já foram enviadas e não podem mais ser editadas.', 'gold');
+      }
       const p = getActiveParticipant();
       const nome = p ? p.nome : state.activeUserName;
       const fezPix = p ? Boolean(p.fezPix) : false;
